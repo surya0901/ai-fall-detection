@@ -2,8 +2,28 @@ import cv2
 import mediapipe as mp
 import math
 import time
+import os
+from twilio.rest import Client
 
-# Initialize MediaPipe
+ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
+AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN")
+
+client = Client(ACCOUNT_SID, AUTH_TOKEN)
+
+def call_emergency():
+
+    print("Calling emergency contact...")
+
+    call = client.calls.create(
+    to="+17324294780",
+    from_="+17323477177",
+    twiml='<Response><Say>Fall detected. Emergency alert triggered.</Say></Response>'
+)
+
+    print("Call SID:", call.sid)
+
+# ---------------- MEDIAPIPE ---------------- #
+
 mp_pose = mp.solutions.pose
 mp_drawing = mp.solutions.drawing_utils
 
@@ -21,15 +41,17 @@ prev_nose_y = None
 fall_frames = 0
 fall_detected = False
 
-prev_time = 0
-
-# Emergency timer
+# Timer
 fall_start_time = None
-timer_duration = 120
+timer_duration = 5
 emergency_triggered = False
 
+prev_time = 0
+
+# ---------------- ANGLE FUNCTION ---------------- #
 
 def calculate_angle(p1, p2):
+
     x1, y1 = p1
     x2, y2 = p2
 
@@ -41,12 +63,14 @@ def calculate_angle(p1, p2):
     return angle
 
 
+# ---------------- MAIN LOOP ---------------- #
+
 while cap.isOpened():
 
     ret, frame = cap.read()
 
     if not ret:
-        print("Failed to grab frame.")
+        print("Camera error")
         break
 
     frame = cv2.flip(frame, 1)
@@ -97,10 +121,10 @@ while cap.isOpened():
             (left_ankle_pt[1] + right_ankle_pt[1]) // 2
         )
 
-        # Angle
+        # Body angle
         angle = calculate_angle(mid_shoulder, mid_hip)
 
-        # Body height
+        # Height
         body_height = math.dist(nose_pt, mid_ankle)
 
         # Height drop detection
@@ -114,7 +138,7 @@ while cap.isOpened():
         # Fast head drop
         fast_drop = False
         if prev_nose_y is not None:
-            if nose_pt[1] - prev_nose_y > 20:
+            if nose_pt[1] - prev_nose_y > 25:
                 fast_drop = True
 
         prev_nose_y = nose_pt[1]
@@ -125,13 +149,13 @@ while cap.isOpened():
 
         horizontal_body = shoulder_slope < 40 and hip_slope < 40
 
-        # Fall detection
-        if (angle < 55 and height_drop) or fast_drop:
+        # FALL DETECTION
+        if (angle < 60 and height_drop) or fast_drop:
             fall_frames += 1
         else:
             fall_frames = 0
 
-        if fall_frames > 3:
+        if fall_frames > 4:
 
             fall_detected = True
             status = "FALL DETECTED"
@@ -150,7 +174,7 @@ while cap.isOpened():
             status = "Normal"
             color = (0,255,0)
 
-        # Reset only when standing again
+        # Reset when standing
         if angle > 70:
             fall_detected = False
             fall_start_time = None
@@ -174,72 +198,50 @@ while cap.isOpened():
 
         cv2.rectangle(frame,(x_min,y_min),(x_max,y_max),color,2)
 
-        # Metrics
-        cv2.putText(frame,f"Angle: {int(angle)}",(20,40),
-                    cv2.FONT_HERSHEY_SIMPLEX,0.8,(255,255,255),2)
-
-        cv2.putText(frame,f"Height: {int(body_height)}",(20,80),
-                    cv2.FONT_HERSHEY_SIMPLEX,0.8,(255,255,255),2)
-
         cv2.putText(frame,status,(20,130),
-                    cv2.FONT_HERSHEY_SIMPLEX,1,color,3)
+        cv2.FONT_HERSHEY_SIMPLEX,1,color,3)
 
-    # FALL BANNER
-    if fall_detected:
+        # FALL BANNER
+        if fall_detected:
 
-        cv2.rectangle(frame,(0,0),(w,120),(0,0,255),-1)
+            cv2.rectangle(frame,(0,0),(w,120),(0,0,255),-1)
 
-        cv2.putText(frame,
-                    "FALL DETECTED!",
-                    (50,80),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    2,
-                    (255,255,255),
-                    4)
+            cv2.putText(frame,"FALL DETECTED",
+            (50,80),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            2,
+            (255,255,255),
+            4)
 
-    # TIMER
-    if fall_start_time is not None:
+        # TIMER
+        if fall_start_time is not None:
 
-        elapsed = int(time.time() - fall_start_time)
-        remaining = timer_duration - elapsed
+            elapsed = int(time.time() - fall_start_time)
+            remaining = timer_duration - elapsed
 
-        if remaining < 0:
-            remaining = 0
+            if remaining < 0:
+                remaining = 0
 
-        minutes = remaining // 60
-        seconds = remaining % 60
+            timer_text = f"Emergency in: {remaining}s"
 
-        timer_text = f"Emergency in: {minutes:02d}:{seconds:02d}"
+            cv2.putText(frame,timer_text,(20,220),
+            cv2.FONT_HERSHEY_SIMPLEX,1,(0,0,255),3)
 
-        cv2.putText(frame,
-                    timer_text,
-                    (20,220),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    1,
-                    (0,0,255),
-                    3)
+            # CALL
+            if remaining == 0 and not emergency_triggered:
 
-        if remaining == 0 and not emergency_triggered:
+                emergency_triggered = True
+                print("Person unresponsive")
 
-            emergency_triggered = True
-
-            print("ALERT: Person unresponsive")
-
-            cv2.putText(frame,
-                        "CONTACTING EMERGENCY SERVICES",
-                        (50,300),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        1.2,
-                        (0,0,255),
-                        4)
+                call_emergency()
 
     # FPS
     curr_time = time.time()
     fps = 1/(curr_time-prev_time) if prev_time!=0 else 0
     prev_time = curr_time
 
-    cv2.putText(frame,f"FPS: {int(fps)}",(20,180),
-                cv2.FONT_HERSHEY_SIMPLEX,0.8,(255,255,0),2)
+    cv2.putText(frame,f"FPS:{int(fps)}",(20,180),
+    cv2.FONT_HERSHEY_SIMPLEX,0.8,(255,255,0),2)
 
     cv2.imshow("AI Fall Detection",frame)
 
