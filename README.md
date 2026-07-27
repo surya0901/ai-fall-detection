@@ -197,8 +197,15 @@ These thresholds may need to be adjusted for different cameras, rooms, viewing a
 
 This project is intended for educational and experimental purposes. It should not be used as the only safety or emergency-monitoring system for a person at risk of falling.
 
-## Author
+## Project Team
 
-**Surya Gopinath**
+This project was developed collaboratively by:
 
-GitHub: [@surya0901](https://github.com/surya0901)
+- **Surya Gopinath** — [@surya0901](https://github.com/surya0901)
+- **Shalika Satish** — [@mastermind370](https://github.com/mastermind370)
+- **Nandhikha Sivakumar** — [@nandhikha13](https://github.com/nandhikha13)
+- **Saim Meher** — [@SaimM2007](https://github.com/SaimM2007)
+
+## Contributions
+
+The team collaborated on the design, development, testing, and integration of the AI Fall Detection System.
