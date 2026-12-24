@@ -423,6 +423,7 @@ function size() {
   camera.position.set(0.55 * (away / 7), 1.35 + away * 0.13, away);
   camera.lookAt(0, high * 0.31, 0);
   camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
 }
 addEventListener("resize", size);
 size();
