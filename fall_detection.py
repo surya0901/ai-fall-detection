@@ -1,24 +1,31 @@
 import cv2
 import mediapipe as mp
-import math
 import time
 import os
 from twilio.rest import Client
 
+from fall_rules import FallRules
+
 ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
 AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN")
+CALL_TO = os.getenv("FALL_CALL_TO")      # who gets the call
+CALL_FROM = os.getenv("FALL_CALL_FROM")  # the Twilio number
 
-client = Client(ACCOUNT_SID, AUTH_TOKEN)
+client = Client(ACCOUNT_SID, AUTH_TOKEN) if ACCOUNT_SID and AUTH_TOKEN else None
 
 def call_emergency():
 
     print("Calling emergency contact...")
 
+    if not (client and CALL_TO and CALL_FROM):
+        print("No Twilio settings, so nobody was called. See the README.")
+        return
+
     call = client.calls.create(
-    to="+17324294780",
-    from_="+17323477177",
-    twiml='<Response><Say>Fall detected. Emergency alert triggered.</Say></Response>'
-)
+        to=CALL_TO,
+        from_=CALL_FROM,
+        twiml='<Response><Say>Fall detected. Emergency alert triggered.</Say></Response>'
+    )
 
     print("Call SID:", call.sid)
 
@@ -32,36 +39,11 @@ pose = mp_pose.Pose(
     min_tracking_confidence=0.5
 )
 
-# Mac camera
-cap = cv2.VideoCapture(1)
+# 0 is usually the built-in camera, 1 an external one
+cap = cv2.VideoCapture(int(os.getenv("FALL_CAMERA", "1")))
 
-prev_height = None
-prev_nose_y = None
-
-fall_frames = 0
-fall_detected = False
-
-# Timer
-fall_start_time = None
-timer_duration = 5
-emergency_triggered = False
-
+rules = FallRules()
 prev_time = 0
-
-# ---------------- ANGLE FUNCTION ---------------- #
-
-def calculate_angle(p1, p2):
-
-    x1, y1 = p1
-    x2, y2 = p2
-
-    angle = abs(math.degrees(math.atan2(y2 - y1, x2 - x1)))
-
-    if angle > 90:
-        angle = 180 - angle
-
-    return angle
-
 
 # ---------------- MAIN LOOP ---------------- #
 
@@ -105,80 +87,20 @@ while cap.isOpened():
         right_ankle_pt = (int(right_ankle.x*w), int(right_ankle.y*h))
         nose_pt = (int(nose.x*w), int(nose.y*h))
 
-        # Midpoints
-        mid_shoulder = (
-            (left_shoulder_pt[0] + right_shoulder_pt[0]) // 2,
-            (left_shoulder_pt[1] + right_shoulder_pt[1]) // 2
+        seen = rules.update(
+            nose_pt,
+            (left_shoulder_pt, right_shoulder_pt),
+            (left_hip_pt, right_hip_pt),
+            (left_ankle_pt, right_ankle_pt),
+            time.time()
         )
 
-        mid_hip = (
-            (left_hip_pt[0] + right_hip_pt[0]) // 2,
-            (left_hip_pt[1] + right_hip_pt[1]) // 2
-        )
-
-        mid_ankle = (
-            (left_ankle_pt[0] + right_ankle_pt[0]) // 2,
-            (left_ankle_pt[1] + right_ankle_pt[1]) // 2
-        )
-
-        # Body angle
-        angle = calculate_angle(mid_shoulder, mid_hip)
-
-        # Height
-        body_height = math.dist(nose_pt, mid_ankle)
-
-        # Height drop detection
-        height_drop = False
-        if prev_height is not None:
-            if body_height < prev_height * 0.85:
-                height_drop = True
-
-        prev_height = body_height
-
-        # Fast head drop
-        fast_drop = False
-        if prev_nose_y is not None:
-            if nose_pt[1] - prev_nose_y > 25:
-                fast_drop = True
-
-        prev_nose_y = nose_pt[1]
-
-        # Horizontal body
-        shoulder_slope = abs(left_shoulder_pt[1] - right_shoulder_pt[1])
-        hip_slope = abs(left_hip_pt[1] - right_hip_pt[1])
-
-        horizontal_body = shoulder_slope < 40 and hip_slope < 40
-
-        # FALL DETECTION
-        if (angle < 60 and height_drop) or fast_drop:
-            fall_frames += 1
-        else:
-            fall_frames = 0
-
-        if fall_frames > 4:
-
-            fall_detected = True
-            status = "FALL DETECTED"
-            color = (0,0,255)
-
-            if fall_start_time is None:
-                fall_start_time = time.time()
-
-        elif horizontal_body and angle < 30:
-
-            status = "Person Lying Down"
-            color = (0,165,255)
-
-        else:
-
-            status = "Normal"
-            color = (0,255,0)
-
-        # Reset when standing
-        if angle > 70:
-            fall_detected = False
-            fall_start_time = None
-            emergency_triggered = False
+        status = seen["status"]
+        color = {
+            "FALL DETECTED": (0,0,255),
+            "Person Lying Down": (0,165,255),
+            "Normal": (0,255,0)
+        }[status]
 
         # Draw skeleton
         mp_drawing.draw_landmarks(
@@ -202,7 +124,7 @@ while cap.isOpened():
         cv2.FONT_HERSHEY_SIMPLEX,1,color,3)
 
         # FALL BANNER
-        if fall_detected:
+        if seen["fallen"]:
 
             cv2.rectangle(frame,(0,0),(w,120),(0,0,255),-1)
 
@@ -214,23 +136,16 @@ while cap.isOpened():
             4)
 
         # TIMER
-        if fall_start_time is not None:
+        if seen["remaining"] is not None:
 
-            elapsed = int(time.time() - fall_start_time)
-            remaining = timer_duration - elapsed
-
-            if remaining < 0:
-                remaining = 0
-
-            timer_text = f"Emergency in: {remaining}s"
+            timer_text = f"Emergency in: {seen['remaining']}s"
 
             cv2.putText(frame,timer_text,(20,220),
             cv2.FONT_HERSHEY_SIMPLEX,1,(0,0,255),3)
 
             # CALL
-            if remaining == 0 and not emergency_triggered:
+            if seen["call"]:
 
-                emergency_triggered = True
                 print("Person unresponsive")
 
                 call_emergency()

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fall detection</title>
+<meta name="description" content="A camera that notices when somebody falls and phones for help if they do not get up. Try it on a wooden figure, or on yourself.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23ffc62e'/><circle cx='3.6' cy='10' r='2' fill='%2325170a'/><rect x='6' y='8.4' width='9' height='3.2' rx='1.6' fill='%2325170a'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mood="fine">
+<p id="count" aria-hidden="true"></p>
+<video id="camera" playsinline muted hidden></video>
+<canvas id="room" aria-label="A wooden figure walking across the room. Drag it to pick it up."></canvas>
+<canvas id="points" aria-hidden="true"></canvas>
+<header>
+  <h1 id="word">Fine</h1>
+  <p id="more" role="status"></p>
+</header>
+<dl id="sees">
+  <div><dt>body angle</dt><dd id="angle">90°</dd></div>
+  <div><dt>head dropped</dt><dd id="drop">0 px</dd></div>
+</dl>
+<footer>
+  <span id="acts">
+    <button data-act="trip">trip him</button>
+    <button data-act="sit">sit down</button>
+    <button data-act="lie">lie down slowly</button>
+  </span>
+  <button id="you">use my camera</button>
+  <a href="https://github.com/surya0901/ai-fall-detection">code</a>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

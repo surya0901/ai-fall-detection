@@ -2,6 +2,10 @@
 
 A real-time computer vision application that monitors a person through a webcam, detects possible falls using body-pose movement, and triggers an emergency phone call through Twilio when the person does not recover within the countdown period.
 
+**[Try it in the browser](https://surya0901.github.io/ai-fall-detection/)**: trip a wooden figure and watch the rules notice, or switch to your own camera.
+
+[![A wooden figure in mid fall, with the countdown behind it](docs/fall.jpg)](https://surya0901.github.io/ai-fall-detection/)
+
 ## Overview
 
 Falls can be especially dangerous for older adults and people with conditions that affect balance or mobility. This project explores how computer vision can provide an automatic safety layer without requiring a wearable device.
@@ -49,8 +53,28 @@ The application uses MediaPipe Pose to track body landmarks from a live camera f
 ```text
 ai-fall-detection/
 ├── .gitignore
-├── fall_detection.py
+├── fall_detection.py      the desktop program: camera, pose model, phone call
+├── fall_rules.py          the rules, without the camera and the phone
+├── tests/                 the rules on three recorded movements
+├── docs/                  the browser version
 └── README.md
+```
+
+## The browser version
+
+The page in `docs/` runs the same rules, line for line (`docs/rules.js`). Two things can feed them:
+
+- **The wooden figure.** It walks in, steps on a skateboard and falls. No pose model is involved here: its own joints stand in for the camera, 20 times a second, in pixels. You can pick it up and drop it, sit it down, or lay it down slowly, which should not raise the alarm.
+- **Your camera.** MediaPipe Pose runs in the browser, so the picture never leaves your computer.
+
+The page never calls anybody. To run it yourself: `python -m http.server -d docs`.
+
+## Tests
+
+`tests/movements.json` is a trip, a sit and a slow lie down from the figure, with what the browser decided for every picture. The tests check that the Python rules decide the same, that a trip leads to exactly one call five seconds later, and that the other two lead to none.
+
+```bash
+python -m unittest discover tests
 ```
 
 ## Requirements
@@ -96,13 +120,15 @@ pip install opencv-python mediapipe twilio
 
 ## Twilio Configuration
 
-The application reads the Twilio Account SID and Auth Token from environment variables.
+The application reads the Twilio settings and the phone numbers from environment variables, so none of them end up in the code. Without them it still watches, and prints a message where it would have called.
 
 ### macOS or Linux
 
 ```bash
 export TWILIO_ACCOUNT_SID="your_account_sid"
 export TWILIO_AUTH_TOKEN="your_auth_token"
+export FALL_CALL_TO="+1YOUR_EMERGENCY_CONTACT"
+export FALL_CALL_FROM="+1YOUR_TWILIO_NUMBER"
 ```
 
 ### Windows PowerShell
@@ -110,35 +136,19 @@ export TWILIO_AUTH_TOKEN="your_auth_token"
 ```powershell
 $env:TWILIO_ACCOUNT_SID="your_account_sid"
 $env:TWILIO_AUTH_TOKEN="your_auth_token"
-```
-
-Open `fall_detection.py` and replace the phone numbers inside `call_emergency()`:
-
-```python
-call = client.calls.create(
-    to="+1YOUR_EMERGENCY_CONTACT",
-    from_="+1YOUR_TWILIO_NUMBER",
-    twiml="<Response><Say>Fall detected. Emergency alert triggered.</Say></Response>"
-)
+$env:FALL_CALL_TO="+1YOUR_EMERGENCY_CONTACT"
+$env:FALL_CALL_FROM="+1YOUR_TWILIO_NUMBER"
 ```
 
 Do not commit Twilio credentials or private phone numbers to GitHub.
 
 ## Camera Configuration
 
-The current project uses:
+The program opens camera `1`, usually an external one. For the built-in webcam:
 
-```python
-cap = cv2.VideoCapture(1)
+```bash
+export FALL_CAMERA=0
 ```
-
-If the camera does not open, change the camera index to:
-
-```python
-cap = cv2.VideoCapture(0)
-```
-
-Camera index `0` is usually the built-in webcam, while another index may be required for an external camera.
 
 ## Run the Application
 
@@ -182,7 +192,6 @@ These thresholds may need to be adjusted for different cameras, rooms, viewing a
 
 ## Future Improvements
 
-- Move all phone numbers and configuration values into environment variables
 - Add an on-screen button to cancel false alarms
 - Send SMS notifications in addition to phone calls
 - Save fall events with timestamps
@@ -190,7 +199,6 @@ These thresholds may need to be adjusted for different cameras, rooms, viewing a
 - Support multiple cameras
 - Create configurable sensitivity settings
 - Train a dedicated fall-classification model
-- Add tests for the fall-detection calculations
 - Package the project for Raspberry Pi or edge-device deployment
 
 ## Disclaimer

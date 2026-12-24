@@ -1,0 +1,3 @@
+- `mediapipe/`: [@mediapipe/pose](https://www.npmjs.com/package/@mediapipe/pose) by Google, Apache License 2.0
+- `three.module.min.js`: [three.js](https://threejs.org), MIT
+- `familjen.woff2`: [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), SIL Open Font License 1.1

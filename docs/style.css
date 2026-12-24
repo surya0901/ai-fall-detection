@@ -1,0 +1,176 @@
+@font-face {
+  font-family: Familjen;
+  src: url(familjen.woff2) format("woff2");
+  font-weight: 400 700;
+}
+:root {
+  --ink: #25170a;
+  --edge: clamp(18px, 3.4vmin, 40px);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #ffc62e;
+  color: var(--ink);
+  font: 600 17px/1.3 Familjen, system-ui, sans-serif;
+  transition: background-color 0.35s;
+}
+body[data-mood="down"] {
+  background: #f2452f;
+}
+body[data-mood="rest"] {
+  background: #ffdc7c;
+}
+canvas,
+video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+video {
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: grayscale(1) contrast(1.1);
+  mix-blend-mode: multiply;
+}
+#room {
+  touch-action: none;
+  cursor: grab;
+}
+#room:active {
+  cursor: grabbing;
+}
+#points {
+  pointer-events: none;
+}
+#count {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: min(105vh, 125vw);
+  font-weight: 700;
+  line-height: 0.7;
+  letter-spacing: -0.06em;
+  color: #c92a17;
+  font-variant-numeric: lining-nums;
+}
+/* The phone ringing. */
+#count.ringing::before,
+#count.ringing::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150vmax;
+  margin: -75vmax;
+  aspect-ratio: 1;
+  border: 9vmin solid;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 1.4s linear infinite;
+}
+#count.ringing::after {
+  animation-delay: 0.7s;
+}
+@keyframes ring {
+  from {
+    transform: scale(0.06);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #count.ringing::before {
+    animation: none;
+    transform: scale(0.3);
+    opacity: 1;
+  }
+}
+header,
+#sees {
+  position: fixed;
+  top: var(--edge);
+  margin: 0;
+  pointer-events: none;
+}
+header {
+  left: var(--edge);
+}
+h1 {
+  margin: 0;
+  font-size: clamp(52px, 12.5vmin, 128px);
+  font-weight: 700;
+  line-height: 0.82;
+  letter-spacing: -0.05em;
+}
+header p {
+  margin: 0.55em 0 0;
+  max-width: 17em;
+  font-size: clamp(17px, 2.8vmin, 24px);
+  line-height: 1.15;
+}
+#sees {
+  right: var(--edge);
+  text-align: right;
+  font-size: clamp(14px, 2.1vmin, 18px);
+  font-variant-numeric: tabular-nums;
+}
+#sees div + div {
+  margin-top: 8px;
+}
+dt {
+  font-weight: 500;
+}
+dd {
+  margin: 0;
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+footer {
+  position: fixed;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: calc(var(--edge) * 0.8);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+#acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+button,
+a {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+[hidden] {
+  display: none !important;
+}
